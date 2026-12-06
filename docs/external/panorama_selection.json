@@ -1,0 +1,1717 @@
+{
+  "repo_id": "MedOtter/PANORAMA",
+  "seed": 42,
+  "rules": {
+    "exclude_all": "external_source == 'MSD_Task07_Pancreas'",
+    "pdac_gold": "annotation_tier == 'manual' and label == 'PDAC' and external_source == ''",
+    "controls": "label == 'non-PDAC' and external_source == ''",
+    "nih": "external_source == 'NIH_Pancreas-CT'",
+    "patient_dedup": "One study per PANORAMA_patient_id (seeded random choice)",
+    "sampling": "random.Random(seed) per group"
+  },
+  "counts": {
+    "total_csv_rows": 2238,
+    "excluded_msd_rows": 194,
+    "pdac_gold": {
+      "eligible_studies": 382,
+      "eligible_patients": 381,
+      "requested": 100,
+      "selected": 100
+    },
+    "controls": {
+      "eligible_studies": 1386,
+      "eligible_patients": 1375,
+      "requested": 100,
+      "selected": 100
+    },
+    "nih": {
+      "eligible_studies": 80,
+      "eligible_patients": 80,
+      "requested": 40,
+      "selected": 40
+    },
+    "total_selected": 240
+  },
+  "cases": [
+    {
+      "group": "pdac_gold",
+      "pid": "100043",
+      "sid": "100043_00001",
+      "level": "pathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100113",
+      "sid": "100113_00001",
+      "level": "cytology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100124",
+      "sid": "100124_00001",
+      "level": "pathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100130",
+      "sid": "100130_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100134",
+      "sid": "100134_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100183",
+      "sid": "100183_00001",
+      "level": "cytology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100187",
+      "sid": "100187_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100220",
+      "sid": "100220_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100245",
+      "sid": "100245_00001",
+      "level": "radiology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100247",
+      "sid": "100247_00001",
+      "level": "cytology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100255",
+      "sid": "100255_00001",
+      "level": "pathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100290",
+      "sid": "100290_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100316",
+      "sid": "100316_00001",
+      "level": "cytology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100335",
+      "sid": "100335_00001",
+      "level": "pathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100344",
+      "sid": "100344_00001",
+      "level": "cytology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100351",
+      "sid": "100351_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100369",
+      "sid": "100369_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100430",
+      "sid": "100430_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100496",
+      "sid": "100496_00001",
+      "level": "cytology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100503",
+      "sid": "100503_00001",
+      "level": "cytology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100537",
+      "sid": "100537_00001",
+      "level": "cytology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100545",
+      "sid": "100545_00001",
+      "level": "pathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100557",
+      "sid": "100557_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100576",
+      "sid": "100576_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100649",
+      "sid": "100649_00001",
+      "level": "pathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100658",
+      "sid": "100658_00001",
+      "level": "cytology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100690",
+      "sid": "100690_00001",
+      "level": "cytology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100691",
+      "sid": "100691_00001",
+      "level": "pathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100698",
+      "sid": "100698_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100705",
+      "sid": "100705_00001",
+      "level": "cytology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100711",
+      "sid": "100711_00001",
+      "level": "cytology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100713",
+      "sid": "100713_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100715",
+      "sid": "100715_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100725",
+      "sid": "100725_00001",
+      "level": "radiology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100732",
+      "sid": "100732_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100775",
+      "sid": "100775_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100820",
+      "sid": "100820_00001",
+      "level": "cytology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100824",
+      "sid": "100824_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100825",
+      "sid": "100825_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100831",
+      "sid": "100831_00001",
+      "level": "pathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100876",
+      "sid": "100876_00001",
+      "level": "pathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100884",
+      "sid": "100884_00001",
+      "level": "cytology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100932",
+      "sid": "100932_00001",
+      "level": "cytology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "100941",
+      "sid": "100941_00001",
+      "level": "pathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101015",
+      "sid": "101015_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101031",
+      "sid": "101031_00001",
+      "level": "cytology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101062",
+      "sid": "101062_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101083",
+      "sid": "101083_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101091",
+      "sid": "101091_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101103",
+      "sid": "101103_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101122",
+      "sid": "101122_00001",
+      "level": "cytology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101132",
+      "sid": "101132_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101135",
+      "sid": "101135_00001",
+      "level": "pathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101159",
+      "sid": "101159_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101188",
+      "sid": "101188_00001",
+      "level": "radiology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101203",
+      "sid": "101203_00001",
+      "level": "pathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101238",
+      "sid": "101238_00001",
+      "level": "pathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101253",
+      "sid": "101253_00001",
+      "level": "cytology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101306",
+      "sid": "101306_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101314",
+      "sid": "101314_00001",
+      "level": "cytology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101392",
+      "sid": "101392_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101409",
+      "sid": "101409_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101412",
+      "sid": "101412_00001",
+      "level": "pathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101413",
+      "sid": "101413_00001",
+      "level": "pathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101415",
+      "sid": "101415_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101530",
+      "sid": "101530_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101540",
+      "sid": "101540_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101602",
+      "sid": "101602_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101612",
+      "sid": "101612_00001",
+      "level": "pathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101653",
+      "sid": "101653_00001",
+      "level": "pathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101666",
+      "sid": "101666_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101687",
+      "sid": "101687_00001",
+      "level": "pathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101694",
+      "sid": "101694_00001",
+      "level": "cytology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101695",
+      "sid": "101695_00001",
+      "level": "cytology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101728",
+      "sid": "101728_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101751",
+      "sid": "101751_00001",
+      "level": "cytology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101800",
+      "sid": "101800_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101801",
+      "sid": "101801_00001",
+      "level": "pathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101841",
+      "sid": "101841_00001",
+      "level": "cytology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101842",
+      "sid": "101842_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101847",
+      "sid": "101847_00001",
+      "level": "radiology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101857",
+      "sid": "101857_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101863",
+      "sid": "101863_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101898",
+      "sid": "101898_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101965",
+      "sid": "101965_00001",
+      "level": "pathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101972",
+      "sid": "101972_00001",
+      "level": "pathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "101994",
+      "sid": "101994_00001",
+      "level": "pathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "102004",
+      "sid": "102004_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "102033",
+      "sid": "102033_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "102045",
+      "sid": "102045_00001",
+      "level": "pathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "102053",
+      "sid": "102053_00001",
+      "level": "cytology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "102061",
+      "sid": "102061_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "102109",
+      "sid": "102109_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "102118",
+      "sid": "102118_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "102132",
+      "sid": "102132_00001",
+      "level": "cytology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "102134",
+      "sid": "102134_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "102156",
+      "sid": "102156_00001",
+      "level": "cytology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "102166",
+      "sid": "102166_00001",
+      "level": "pathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "102191",
+      "sid": "102191_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "pdac_gold",
+      "pid": "102206",
+      "sid": "102206_00001",
+      "level": "histopathology",
+      "annotation_tier": "manual"
+    },
+    {
+      "group": "controls",
+      "pid": "100020",
+      "sid": "100020_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100077",
+      "sid": "100077_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100087",
+      "sid": "100087_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100094",
+      "sid": "100094_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100131",
+      "sid": "100131_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100139",
+      "sid": "100139_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100179",
+      "sid": "100179_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100211",
+      "sid": "100211_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100224",
+      "sid": "100224_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100230",
+      "sid": "100230_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100253",
+      "sid": "100253_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100256",
+      "sid": "100256_00001",
+      "level": "pathology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100302",
+      "sid": "100302_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100304",
+      "sid": "100304_00001",
+      "level": "histopathology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100311",
+      "sid": "100311_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100322",
+      "sid": "100322_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100330",
+      "sid": "100330_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100406",
+      "sid": "100406_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100457",
+      "sid": "100457_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100468",
+      "sid": "100468_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100502",
+      "sid": "100502_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100516",
+      "sid": "100516_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100524",
+      "sid": "100524_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100525",
+      "sid": "100525_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100552",
+      "sid": "100552_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100621",
+      "sid": "100621_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100639",
+      "sid": "100639_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100671",
+      "sid": "100671_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100675",
+      "sid": "100675_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100678",
+      "sid": "100678_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100685",
+      "sid": "100685_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100699",
+      "sid": "100699_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100702",
+      "sid": "100702_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100707",
+      "sid": "100707_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100735",
+      "sid": "100735_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100738",
+      "sid": "100738_00001",
+      "level": "histopathology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100749",
+      "sid": "100749_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100783",
+      "sid": "100783_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100788",
+      "sid": "100788_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100841",
+      "sid": "100841_00001",
+      "level": "cytology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100846",
+      "sid": "100846_00001",
+      "level": "pathology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100847",
+      "sid": "100847_00001",
+      "level": "pathology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100853",
+      "sid": "100853_00001",
+      "level": "histopathology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100857",
+      "sid": "100857_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100863",
+      "sid": "100863_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100888",
+      "sid": "100888_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100918",
+      "sid": "100918_00001",
+      "level": "pathology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "100938",
+      "sid": "100938_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "101010",
+      "sid": "101010_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "101012",
+      "sid": "101012_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "101041",
+      "sid": "101041_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "101084",
+      "sid": "101084_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "101098",
+      "sid": "101098_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "101110",
+      "sid": "101110_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "101156",
+      "sid": "101156_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "101170",
+      "sid": "101170_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "101177",
+      "sid": "101177_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "101186",
+      "sid": "101186_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "101201",
+      "sid": "101201_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "101230",
+      "sid": "101230_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "101233",
+      "sid": "101233_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "101237",
+      "sid": "101237_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "101292",
+      "sid": "101292_00001",
+      "level": "histopathology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "101308",
+      "sid": "101308_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "101373",
+      "sid": "101373_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "101383",
+      "sid": "101383_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "101384",
+      "sid": "101384_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "101474",
+      "sid": "101474_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "101490",
+      "sid": "101490_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "101504",
+      "sid": "101504_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "101506",
+      "sid": "101506_00001",
+      "level": "histopathology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "101515",
+      "sid": "101515_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "101652",
+      "sid": "101652_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "101671",
+      "sid": "101671_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "101766",
+      "sid": "101766_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "101774",
+      "sid": "101774_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "101779",
+      "sid": "101779_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "101797",
+      "sid": "101797_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "101820",
+      "sid": "101820_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "101833",
+      "sid": "101833_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "101859",
+      "sid": "101859_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "101874",
+      "sid": "101874_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "101903",
+      "sid": "101903_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "101925",
+      "sid": "101925_00001",
+      "level": "histopathology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "101936",
+      "sid": "101936_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "101939",
+      "sid": "101939_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "101978",
+      "sid": "101978_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "101984",
+      "sid": "101984_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "102000",
+      "sid": "102000_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "102034",
+      "sid": "102034_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "102076",
+      "sid": "102076_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "102097",
+      "sid": "102097_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "102098",
+      "sid": "102098_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "102117",
+      "sid": "102117_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "102125",
+      "sid": "102125_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "102148",
+      "sid": "102148_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "102152",
+      "sid": "102152_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "102174",
+      "sid": "102174_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "102192",
+      "sid": "102192_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "controls",
+      "pid": "102220",
+      "sid": "102220_00001",
+      "level": "radiology",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "nih",
+      "pid": "100015",
+      "sid": "100015_00001",
+      "level": "NIH_dataset",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "nih",
+      "pid": "100170",
+      "sid": "100170_00001",
+      "level": "NIH_dataset",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "nih",
+      "pid": "100174",
+      "sid": "100174_00001",
+      "level": "NIH_dataset",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "nih",
+      "pid": "100223",
+      "sid": "100223_00001",
+      "level": "NIH_dataset",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "nih",
+      "pid": "100329",
+      "sid": "100329_00001",
+      "level": "NIH_dataset",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "nih",
+      "pid": "100332",
+      "sid": "100332_00001",
+      "level": "NIH_dataset",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "nih",
+      "pid": "100357",
+      "sid": "100357_00001",
+      "level": "NIH_dataset",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "nih",
+      "pid": "100359",
+      "sid": "100359_00001",
+      "level": "NIH_dataset",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "nih",
+      "pid": "100408",
+      "sid": "100408_00001",
+      "level": "NIH_dataset",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "nih",
+      "pid": "100414",
+      "sid": "100414_00001",
+      "level": "NIH_dataset",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "nih",
+      "pid": "100473",
+      "sid": "100473_00001",
+      "level": "NIH_dataset",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "nih",
+      "pid": "100548",
+      "sid": "100548_00001",
+      "level": "NIH_dataset",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "nih",
+      "pid": "100605",
+      "sid": "100605_00001",
+      "level": "NIH_dataset",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "nih",
+      "pid": "100700",
+      "sid": "100700_00001",
+      "level": "NIH_dataset",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "nih",
+      "pid": "100751",
+      "sid": "100751_00001",
+      "level": "NIH_dataset",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "nih",
+      "pid": "100786",
+      "sid": "100786_00001",
+      "level": "NIH_dataset",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "nih",
+      "pid": "100806",
+      "sid": "100806_00001",
+      "level": "NIH_dataset",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "nih",
+      "pid": "100856",
+      "sid": "100856_00001",
+      "level": "NIH_dataset",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "nih",
+      "pid": "100866",
+      "sid": "100866_00001",
+      "level": "NIH_dataset",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "nih",
+      "pid": "100935",
+      "sid": "100935_00001",
+      "level": "NIH_dataset",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "nih",
+      "pid": "100996",
+      "sid": "100996_00001",
+      "level": "NIH_dataset",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "nih",
+      "pid": "101121",
+      "sid": "101121_00001",
+      "level": "NIH_dataset",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "nih",
+      "pid": "101126",
+      "sid": "101126_00001",
+      "level": "NIH_dataset",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "nih",
+      "pid": "101242",
+      "sid": "101242_00001",
+      "level": "NIH_dataset",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "nih",
+      "pid": "101276",
+      "sid": "101276_00001",
+      "level": "NIH_dataset",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "nih",
+      "pid": "101289",
+      "sid": "101289_00001",
+      "level": "NIH_dataset",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "nih",
+      "pid": "101309",
+      "sid": "101309_00001",
+      "level": "NIH_dataset",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "nih",
+      "pid": "101381",
+      "sid": "101381_00001",
+      "level": "NIH_dataset",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "nih",
+      "pid": "101400",
+      "sid": "101400_00001",
+      "level": "NIH_dataset",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "nih",
+      "pid": "101672",
+      "sid": "101672_00001",
+      "level": "NIH_dataset",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "nih",
+      "pid": "101763",
+      "sid": "101763_00001",
+      "level": "NIH_dataset",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "nih",
+      "pid": "101798",
+      "sid": "101798_00001",
+      "level": "NIH_dataset",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "nih",
+      "pid": "101839",
+      "sid": "101839_00001",
+      "level": "NIH_dataset",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "nih",
+      "pid": "101867",
+      "sid": "101867_00001",
+      "level": "NIH_dataset",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "nih",
+      "pid": "101914",
+      "sid": "101914_00001",
+      "level": "NIH_dataset",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "nih",
+      "pid": "101945",
+      "sid": "101945_00001",
+      "level": "NIH_dataset",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "nih",
+      "pid": "102017",
+      "sid": "102017_00001",
+      "level": "NIH_dataset",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "nih",
+      "pid": "102113",
+      "sid": "102113_00001",
+      "level": "NIH_dataset",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "nih",
+      "pid": "102136",
+      "sid": "102136_00001",
+      "level": "NIH_dataset",
+      "annotation_tier": "automatic"
+    },
+    {
+      "group": "nih",
+      "pid": "102189",
+      "sid": "102189_00001",
+      "level": "NIH_dataset",
+      "annotation_tier": "automatic"
+    }
+  ]
+}
