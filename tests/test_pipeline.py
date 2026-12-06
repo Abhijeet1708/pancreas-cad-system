@@ -77,6 +77,41 @@ def test_preprocess_ct_volume_nifti_matches_process_case(tmp_path: Path):
     assert np.array_equal(prep_npz, npz_img)
 
 
+def test_preprocess_ct_volume_lps_nifti_matches_process_case(tmp_path: Path):
+    proc_dir = tmp_path / "processed"
+    proc_dir.mkdir()
+
+    raw_arr = np.full((3, 4, 5), -100.0, dtype=np.float32)
+    raw_arr[1, 0, 1] = 240.0
+    raw_arr[0, 2, 3] = 70.0
+    lbl_arr = np.zeros((3, 4, 5), dtype=np.uint8)
+    lbl_arr[1, 0, 1] = 2
+
+    img = sitk.GetImageFromArray(raw_arr)
+    lbl = sitk.GetImageFromArray(lbl_arr)
+    img.SetSpacing((1.0, 1.0, 2.5))
+    lbl.SetSpacing((1.0, 1.0, 2.5))
+    assert (
+        sitk.DICOMOrientImageFilter.GetOrientationFromDirectionCosines(img.GetDirection())
+        == "LPS"
+    )
+
+    img_path = tmp_path / "lps_case.nii.gz"
+    lbl_path = tmp_path / "lps_lbl.nii.gz"
+    sitk.WriteImage(img, str(img_path))
+    sitk.WriteImage(lbl, str(lbl_path))
+
+    process_case(img_path, lbl_path, proc_dir, "lps_case")
+    with np.load(proc_dir / "lps_case.npz") as data:
+        npz_img = data["image"].astype(np.float32)
+
+    prep_vol = preprocess_ct_volume(img_path)
+    assert prep_vol.dtype == np.float32
+    assert prep_vol.shape == npz_img.shape
+    assert np.allclose(prep_vol, npz_img, atol=2e-3)
+    assert prep_vol[1, 3, 3] == pytest.approx(1.0)
+
+
 def test_analyze_volume_works_with_no_files():
     image = np.zeros((8, 64, 64), dtype=np.float32)
     # Put a pancreas blob with >= 50 pixels in slice 3
