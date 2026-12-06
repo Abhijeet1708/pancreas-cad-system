@@ -10,7 +10,7 @@ import SimpleITK as sitk
 import torch
 
 from src.classification.model import build_classifier
-from src.preprocessing.preprocess import load_nifti, resample_image
+from src.preprocessing.preprocess import load_nifti, reorient_to_ras, resample_image
 from src.segmentation.model import build_unet
 
 
@@ -52,7 +52,7 @@ def preprocess_ct_volume(path: Union[str, Path]) -> np.ndarray:
             return img_arr
 
     if filename_lower.endswith(".nii") or filename_lower.endswith(".nii.gz"):
-        img = load_nifti(input_path)
+        img = reorient_to_ras(load_nifti(input_path))
         img_res = resample_image(img, target_spacing=(1.0, 1.0, 2.5), is_label=False)
         img_arr = sitk.GetArrayFromImage(img_res).astype(np.float32)
 
