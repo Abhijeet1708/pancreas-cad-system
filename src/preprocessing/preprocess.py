@@ -104,6 +104,25 @@ def discover_files(data_root: Path) -> Dict[str, Dict[str, Path]]:
     return cases
 
 
+def reorient_to_ras(image: sitk.Image) -> sitk.Image:
+    """
+    Reorient a SimpleITK image to RAS orientation if it is not already RAS.
+
+    Args:
+        image (sitk.Image): The input SimpleITK image.
+
+    Returns:
+        sitk.Image: The image in RAS orientation (unchanged if already RAS).
+    """
+    orientation = sitk.DICOMOrientImageFilter.GetOrientationFromDirectionCosines(
+        image.GetDirection()
+    )
+    if orientation == "RAS":
+        return image
+    print(f"Reorienting image from {orientation} to RAS")
+    return sitk.DICOMOrient(image, "RAS")
+
+
 def load_nifti(filepath: Path) -> sitk.Image:
     """
     Load a NIfTI file using SimpleITK.
@@ -171,8 +190,8 @@ def process_case(image_path: Path, label_path: Path, output_dir: Path, case_id: 
         output_dir (Path): Directory to save the resulting .npz file.
         case_id (str): The case identifier.
     """
-    img = load_nifti(image_path)
-    lbl = load_nifti(label_path)
+    img = reorient_to_ras(load_nifti(image_path))
+    lbl = reorient_to_ras(load_nifti(label_path))
 
     # Resample
     img_res = resample_image(img, is_label=False)
