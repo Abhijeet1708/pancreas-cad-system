@@ -226,3 +226,7 @@ data/processed/*
 !data/processed/.gitkeep
 models/*
 !models/.gitkeep
+
+# External licensed datasets and caches (never commit)
+data/external/
+
