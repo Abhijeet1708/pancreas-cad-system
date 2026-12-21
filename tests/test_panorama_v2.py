@@ -909,3 +909,298 @@ def test_assemble_links_copies_drops_excluded_and_fails_on_missing(
             splits_final_path=tmp_path / "final_missing.json",
             locked_path=locked_path,
         )
+
+
+def test_geometry_resample_different_z_spacing_and_extent(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # Image covers z in [0, 30 * 2.5) = [0, 75) mm; spacing (1.0, 1.0, 2.5)
+    img_arr = np.full((30, 20, 20), -100.0, dtype=np.float32)
+    img_sitk = sitk.GetImageFromArray(img_arr)
+    img_sitk.SetSpacing((1.0, 1.0, 2.5))
+    img_sitk.SetOrigin((0.0, 0.0, 0.0))
+    img_sitk.SetDirection((1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0))
+
+    # Label has coarser z-spacing 4.8 mm and covers only part of image z extent:
+    # origin z = 10.0 mm, 10 slices -> z in [10.0, 58.0) mm.
+    lbl_arr = np.zeros((10, 20, 20), dtype=np.uint8)
+    lbl_arr[:, 2:18, 2:18] = 4  # large parenchyma block (>= 2000 voxels after resample)
+    # Place marker lesion (raw class 1) at index (x=9, y=10, z=4) -> array [4, 10, 9]
+    lbl_arr[4, 10, 9] = 1
+    lbl_sitk = sitk.GetImageFromArray(lbl_arr)
+    lbl_sitk.SetSpacing((1.0, 1.0, 4.8))
+    lbl_sitk.SetOrigin((0.0, 0.0, 10.0))
+    lbl_sitk.SetDirection((1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0))
+
+    marker_phys = lbl_sitk.TransformIndexToPhysicalPoint((9, 10, 4))
+
+    img_path = tmp_path / "img.nii.gz"
+    lbl_path = tmp_path / "lbl.nii.gz"
+    out_path = tmp_path / "out.npz"
+    sitk.WriteImage(img_sitk, str(img_path))
+    sitk.WriteImage(lbl_sitk, str(lbl_path))
+
+    stats = panorama_v2.preprocess_panorama_v2_case(
+        img_path, lbl_path, "pdac_manual", out_path, case_id="case_zdiff"
+    )
+    assert stats["kept"] == 1
+    assert stats["excluded"] == 0
+    assert stats["geometry_resampled"] is True
+    assert out_path.is_file()
+
+    out_text = capsys.readouterr().out
+    assert (
+        "Label geometry differs from image; resampled label onto image grid "
+        "(case case_zdiff)"
+    ) in out_text
+
+    # Reconstruct the output image physical grid to verify lesion physical coordinates
+    img_ras = panorama_v2.reorient_to_ras(panorama_v2.load_nifti(img_path))
+    img_res = panorama_v2.resample_image(
+        img_ras, target_spacing=panorama_v2.TARGET_SPACING, is_label=False
+    )
+
+    with np.load(out_path) as data:
+        proc_img = data["image"]
+        proc_lbl = data["label"]
+
+    assert proc_img.shape == proc_lbl.shape
+    lesion_coords = np.argwhere(proc_lbl == 2)
+    assert len(lesion_coords) > 0
+
+    lesion_phys_pts = [
+        img_res.TransformIndexToPhysicalPoint((int(x), int(y), int(z)))
+        for z, y, x in lesion_coords
+    ]
+    dists = [
+        float(np.linalg.norm(np.array(p) - np.array(marker_phys)))
+        for p in lesion_phys_pts
+    ]
+    # Marker physical position (9.0, 10.0, 29.2) maps to nearest image grid voxel
+    # (9, 10, 12) at (9.0, 10.0, 30.0) -> distance 0.8 mm (<= half z-spacing 1.25 mm)
+    assert min(dists) <= 1.25
+    assert (9.0, 10.0, 30.0) in lesion_phys_pts
+
+
+def test_geometry_resample_same_shape_shifted_origin(tmp_path: Path) -> None:
+    shape = (12, 20, 20)
+    spacing = (1.0, 1.0, 2.5)
+    direction = (1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0)
+
+    img_sitk = sitk.GetImageFromArray(np.full(shape, -100.0, dtype=np.float32))
+    img_sitk.SetSpacing(spacing)
+    img_sitk.SetOrigin((0.0, 0.0, 0.0))
+    img_sitk.SetDirection(direction)
+
+    # Same shape, spacing, direction, but label origin shifted by +5 voxels in x (+5.0 mm)
+    lbl_arr = np.zeros(shape, dtype=np.uint8)
+    lbl_arr[1:11, 2:18, 0:15] = 4  # 10 * 16 * 15 = 2400 voxels inside image after shift
+    lbl_arr[4, 8, 5] = 1  # marker at label index (x=5, y=8, z=4) -> image x=10 after +5 shift
+    lbl_sitk = sitk.GetImageFromArray(lbl_arr)
+    lbl_sitk.SetSpacing(spacing)
+    lbl_sitk.SetOrigin((5.0, 0.0, 0.0))
+    lbl_sitk.SetDirection(direction)
+
+    img_path = tmp_path / "img.nii.gz"
+    lbl_path = tmp_path / "lbl.nii.gz"
+    out_path = tmp_path / "out.npz"
+    sitk.WriteImage(img_sitk, str(img_path))
+    sitk.WriteImage(lbl_sitk, str(lbl_path))
+
+    stats = panorama_v2.preprocess_panorama_v2_case(
+        img_path, lbl_path, "pdac_manual", out_path, case_id="case_shifted"
+    )
+    assert stats["kept"] == 1
+    assert stats["geometry_resampled"] is True
+
+    with np.load(out_path) as data:
+        proc_lbl = data["label"]
+
+    assert proc_lbl.shape == shape
+    lesion_coords = np.argwhere(proc_lbl == 2)
+    assert len(lesion_coords) == 1
+    # In RAS, x is flipped vs LPS, so check shift magnitude and physical coordinate match
+    img_ras = panorama_v2.reorient_to_ras(panorama_v2.load_nifti(img_path))
+    lbl_ras = panorama_v2.reorient_to_ras(panorama_v2.load_nifti(lbl_path))
+    # Locate raw lesion voxel in RAS label and verify physical coordinate matches output
+    raw_lbl_ras = sitk.GetArrayFromImage(lbl_ras)
+    rz, ry, rx = np.argwhere(raw_lbl_ras == 1)[0]
+    marker_phys_ras = lbl_ras.TransformIndexToPhysicalPoint((int(rx), int(ry), int(rz)))
+
+    img_res = panorama_v2.resample_image(
+        img_ras, target_spacing=panorama_v2.TARGET_SPACING, is_label=False
+    )
+    lz, ly, lx = lesion_coords[0]
+    out_phys = img_res.TransformIndexToPhysicalPoint((int(lx), int(ly), int(lz)))
+    np.testing.assert_allclose(out_phys, marker_phys_ras, atol=1e-3)
+    # Without resampling, the lesion index would have been (rx, ry, rz) on img_ras (5 mm off)
+    unaligned_phys = img_res.TransformIndexToPhysicalPoint((int(rx), int(ry), int(rz)))
+    assert abs(out_phys[0] - unaligned_phys[0]) == pytest.approx(5.0, abs=1e-3)
+
+
+def test_geometry_identical_and_within_tol_matches_old_path(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    shape = (12, 20, 20)
+    spacing = (1.0, 1.0, 2.5)
+    direction = (1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0)
+
+    img_arr = np.full(shape, -100.0, dtype=np.float32)
+    img_arr[4, 8, 9] = 240.0
+    lbl_arr = np.zeros(shape, dtype=np.uint8)
+    lbl_arr[1:11, 2:18, 2:18] = 4
+    lbl_arr[4, 8, 9] = 1
+
+    img_sitk = sitk.GetImageFromArray(img_arr)
+    img_sitk.SetSpacing(spacing)
+    img_sitk.SetOrigin((1.0, 2.0, 3.0))
+    img_sitk.SetDirection(direction)
+
+    lbl_sitk = sitk.GetImageFromArray(lbl_arr)
+    lbl_sitk.SetSpacing(spacing)
+    lbl_sitk.SetOrigin((1.0, 2.0, 3.0))
+    lbl_sitk.SetDirection(direction)
+
+    img_path = tmp_path / "img.nii.gz"
+    lbl_path = tmp_path / "lbl.nii.gz"
+    out_path = tmp_path / "out.npz"
+    sitk.WriteImage(img_sitk, str(img_path))
+    sitk.WriteImage(lbl_sitk, str(lbl_path))
+
+    # Direct old path
+    old_img = panorama_v2.reorient_to_ras(panorama_v2.load_nifti(img_path))
+    old_lbl = panorama_v2.reorient_to_ras(panorama_v2.load_nifti(lbl_path))
+    old_img_res = panorama_v2.resample_image(
+        old_img, target_spacing=panorama_v2.TARGET_SPACING, is_label=False
+    )
+    old_lbl_res = panorama_v2.resample_image(
+        old_lbl, target_spacing=panorama_v2.TARGET_SPACING, is_label=True
+    )
+    old_img_arr = sitk.GetArrayFromImage(old_img_res).astype(np.float32)
+    old_img_arr = np.clip(old_img_arr, panorama_v2.WINDOW_MIN, panorama_v2.WINDOW_MAX)
+    old_img_arr = (old_img_arr - panorama_v2.WINDOW_MIN) / (
+        panorama_v2.WINDOW_MAX - panorama_v2.WINDOW_MIN
+    )
+    old_img_arr = old_img_arr.astype(np.float16)
+    old_lbl_arr = panorama_v2.map_labels(
+        sitk.GetArrayFromImage(old_lbl_res), group="pdac_manual"
+    )
+
+    stats = panorama_v2.preprocess_panorama_v2_case(
+        img_path, lbl_path, "pdac_manual", out_path, case_id="case_ident"
+    )
+    assert stats["kept"] == 1
+    assert stats["geometry_resampled"] is False
+    assert "Label geometry differs from image" not in capsys.readouterr().out
+
+    with np.load(out_path) as data:
+        np.testing.assert_array_equal(data["image"], old_img_arr)
+        np.testing.assert_array_equal(data["label"], old_lbl_arr)
+
+    # Origin differing by 5e-4 (< 1e-3 tolerance) must still be treated as identical
+    lbl_tol = sitk.GetImageFromArray(lbl_arr)
+    lbl_tol.SetSpacing((1.0, 1.0, 2.5 + 5e-4))
+    lbl_tol.SetOrigin((1.0 + 5e-4, 2.0, 3.0))
+    lbl_tol.SetDirection(direction)
+    lbl_tol_path = tmp_path / "lbl_tol.nii.gz"
+    out_tol_path = tmp_path / "out_tol.npz"
+    sitk.WriteImage(lbl_tol, str(lbl_tol_path))
+
+    stats_tol = panorama_v2.preprocess_panorama_v2_case(
+        img_path, lbl_tol_path, "pdac_manual", out_tol_path, case_id="case_tol"
+    )
+    assert stats_tol["kept"] == 1
+    assert stats_tol["geometry_resampled"] is False
+    assert "Label geometry differs from image" not in capsys.readouterr().out
+
+
+def test_geometry_resample_lesion_outside_image_excluded(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr(
+        panorama_v2.shutil,
+        "disk_usage",
+        lambda _p: SimpleNamespace(
+            total=100 * 1024**3, used=20 * 1024**3, free=80 * 1024**3
+        ),
+    )
+
+    pool = {
+        "cases": [
+            {
+                "group": "pdac_manual",
+                "pid": "100028",
+                "sid": "100028_00001",
+                "split": "train",
+                "case_id": "pano_pdac_manual_100028_00001",
+            },
+            {
+                "group": "controls",
+                "pid": "200028",
+                "sid": "200028_00001",
+                "split": "train",
+                "case_id": "pano_controls_200028_00001",
+            },
+        ]
+    }
+    pool_path = tmp_path / "pool.json"
+    pool_path.write_text(json.dumps(pool), encoding="utf-8")
+
+    # PDAC image covers z in [0, 30) mm; label extends to z in [0, 60) mm with lesion at z=50 mm
+    img_arr = np.zeros((12, 20, 20), dtype=np.float32)
+    pdac_lbl = np.zeros((24, 20, 20), dtype=np.uint8)
+    pdac_lbl[1:11, 2:18, 2:18] = 4  # pancreas inside image extent
+    pdac_lbl[20, 10, 10] = 1  # lesion at z=50 mm, outside image extent [0, 30) mm
+
+    ctrl_lbl = np.zeros((12, 20, 20), dtype=np.uint8)
+    ctrl_lbl[1:11, 2:18, 2:18] = 4
+
+    def fake_downloader(_repo_id: str, filename: str, local_dir: Path) -> Path:
+        target = Path(local_dir) / filename
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if filename.startswith("images/"):
+            sitk_img = sitk.GetImageFromArray(img_arr)
+        elif "100028" in filename:
+            sitk_img = sitk.GetImageFromArray(pdac_lbl)
+        else:
+            sitk_img = sitk.GetImageFromArray(ctrl_lbl)
+        sitk_img.SetSpacing((1.0, 1.0, 2.5))
+        sitk_img.SetOrigin((0.0, 0.0, 0.0))
+        sitk.WriteImage(sitk_img, str(target))
+        return target
+
+    cache_dir = tmp_path / "cache"
+    rc = panorama_v2.run_fetch(
+        pool_path=pool_path,
+        cache_dir=cache_dir,
+        downloader=fake_downloader,
+    )
+    assert rc == 0
+
+    failed = json.loads((cache_dir / "failed.json").read_text(encoding="utf-8"))
+    assert failed == []
+
+    excluded = json.loads((cache_dir / "excluded.json").read_text(encoding="utf-8"))
+    assert len(excluded) == 1
+    assert excluded[0]["case_id"] == "pano_pdac_manual_100028_00001"
+    assert excluded[0]["reason"] == "lesion_missing_after_geometry_resample"
+    assert excluded[0]["lesion_voxels"] == 0
+    assert not (cache_dir / "processed" / "pano_pdac_manual_100028_00001.npz").exists()
+    assert (cache_dir / "processed" / "pano_controls_200028_00001.npz").is_file()
+
+    geom_resampled_path = cache_dir / "geometry_resampled.json"
+    assert geom_resampled_path.is_file()
+    geom_resampled = json.loads(geom_resampled_path.read_text(encoding="utf-8"))
+    assert geom_resampled == ["pano_pdac_manual_100028_00001"]
+
+    out_text = capsys.readouterr().out
+    assert "pdac_manual:" in out_text
+    assert "geometry_resampled=1" in out_text
+    assert "controls:" in out_text
+    assert "geometry_resampled=0" in out_text
+    assert "Cases needing geometry resample: 1" in out_text
+    assert "  - pano_pdac_manual_100028_00001" in out_text
