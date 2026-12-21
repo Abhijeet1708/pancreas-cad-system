@@ -55,6 +55,7 @@ DEFAULT_CACHE_DIR: Path = Path("data/external/panorama_v2")
 
 MIN_PANCREAS_VOXELS: int = 2000
 SMALL_LESION_VOXEL_THRESHOLD: int = 20
+GEOMETRY_TOL: float = 1e-3
 
 POOL_RULES: Dict[str, str] = {
     "exclude_locked": (
@@ -442,22 +443,72 @@ def run_pool(
     return 0
 
 
+def _geometries_match(
+    image: sitk.Image,
+    label: sitk.Image,
+    tol: float = GEOMETRY_TOL,
+) -> bool:
+    """Return True if size matches exactly and spacing, origin, direction match within tol."""
+    if image.GetSize() != label.GetSize():
+        return False
+    return (
+        all(abs(a - b) <= tol for a, b in zip(image.GetSpacing(), label.GetSpacing()))
+        and all(abs(a - b) <= tol for a, b in zip(image.GetOrigin(), label.GetOrigin()))
+        and all(abs(a - b) <= tol for a, b in zip(image.GetDirection(), label.GetDirection()))
+    )
+
+
 def preprocess_panorama_v2_case(
     image_path: Path,
     label_path: Path,
     group: str,
     out_path: Path,
-) -> Dict[str, int]:
+    case_id: Optional[str] = None,
+) -> Dict[str, Any]:
     """
     Preprocess a PANORAMA CT volume and label to match training:
-    reorient to RAS, resample to 1.0 x 1.0 x 2.5 mm, window [-100, 240] -> [0, 1],
+    reorient to RAS, align label onto image grid when geometries differ,
+    resample to 1.0 x 1.0 x 2.5 mm, window [-100, 240] -> [0, 1],
     map labels to 3 classes via map_labels, and save atomically as .npz if valid.
 
-    If a pdac_manual case has 0 lesion voxels after resampling or any case has
-    fewer than MIN_PANCREAS_VOXELS pancreas voxels, no .npz is kept on disk.
+    If a pdac_manual case has 0 lesion voxels after geometry alignment or resampling,
+    or any case has fewer than MIN_PANCREAS_VOXELS pancreas voxels, no .npz is kept on disk.
     """
     img = reorient_to_ras(load_nifti(image_path))
     lbl = reorient_to_ras(load_nifti(label_path))
+
+    resolved_case_id = case_id if case_id is not None else out_path.stem
+    geometry_resampled = False
+    if not _geometries_match(img, lbl):
+        lbl = sitk.Resample(
+            lbl,
+            img,
+            sitk.Transform(),
+            sitk.sitkNearestNeighbor,
+            0,
+            lbl.GetPixelID(),
+        )
+        geometry_resampled = True
+        print(
+            "Label geometry differs from image; resampled label onto image grid "
+            f"(case {resolved_case_id})"
+        )
+        if group == GROUP_PDAC_MANUAL:
+            lbl_geom_mapped = map_labels(sitk.GetArrayFromImage(lbl), group=group)
+            if int(np.count_nonzero(lbl_geom_mapped == 2)) == 0:
+                pancreas_voxels = int(
+                    np.count_nonzero((lbl_geom_mapped == 1) | (lbl_geom_mapped == 2))
+                )
+                if out_path.exists():
+                    out_path.unlink()
+                return {
+                    "kept": 0,
+                    "excluded": 1,
+                    "reason": "lesion_missing_after_geometry_resample",
+                    "pancreas_voxels": pancreas_voxels,
+                    "lesion_voxels": 0,
+                    "geometry_resampled": True,
+                }
 
     img_res = resample_image(img, target_spacing=TARGET_SPACING, is_label=False)
     lbl_res = resample_image(lbl, target_spacing=TARGET_SPACING, is_label=True)
@@ -491,6 +542,7 @@ def preprocess_panorama_v2_case(
             "reason": exclusion_reason,
             "pancreas_voxels": pancreas_voxels,
             "lesion_voxels": lesion_voxels,
+            "geometry_resampled": geometry_resampled,
         }
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -503,6 +555,7 @@ def preprocess_panorama_v2_case(
         "reason": "",
         "pancreas_voxels": pancreas_voxels,
         "lesion_voxels": lesion_voxels,
+        "geometry_resampled": geometry_resampled,
     }
 
 
@@ -551,7 +604,9 @@ def fetch_single_v2_case(
         lbl_repo_path = f"labels/{label_subdir}/{stem}.nii.gz"
         lbl_local = dl_fn(repo_id, lbl_repo_path, raw_case_dir)
 
-        stats = preprocess_panorama_v2_case(img_local, lbl_local, group, out_path)
+        stats = preprocess_panorama_v2_case(
+            img_local, lbl_local, group, out_path, case_id=case_id
+        )
     finally:
         shutil.rmtree(raw_case_dir, ignore_errors=True)
 
@@ -605,6 +660,7 @@ def run_fetch(
     }
 
     failed_cases: List[Dict[str, str]] = []
+    geometry_resampled_cases: List[str] = []
     small_lesion_cases: List[Dict[str, Any]] = []
     group_summary: Dict[str, Dict[str, int]] = {}
     total = len(cases)
@@ -612,7 +668,14 @@ def run_fetch(
 
     def _bump(group: str, key: str) -> None:
         g = group_summary.setdefault(
-            group, {"kept": 0, "skipped": 0, "excluded": 0, "failed": 0}
+            group,
+            {
+                "kept": 0,
+                "skipped": 0,
+                "excluded": 0,
+                "failed": 0,
+                "geometry_resampled": 0,
+            },
         )
         g[key] += 1
 
@@ -682,6 +745,9 @@ def run_fetch(
                 repo_id=repo_id,
                 downloader=downloader,
             )
+            if stats.get("geometry_resampled"):
+                _bump(group, "geometry_resampled")
+                geometry_resampled_cases.append(case_id)
             if stats["excluded"]:
                 _bump(group, "excluded")
                 entry = {
@@ -741,13 +807,22 @@ def run_fetch(
     with open(failed_path, mode="w", encoding="utf-8") as f:
         json.dump(clean_for_json(failed_cases), f, indent=2, allow_nan=False)
 
+    geometry_resampled_path = cache_p / "geometry_resampled.json"
+    with open(geometry_resampled_path, mode="w", encoding="utf-8") as f:
+        json.dump(clean_for_json(geometry_resampled_cases), f, indent=2, allow_nan=False)
+
     print("\nFetch per-group counts:")
     for gname in sorted(group_summary.keys()):
         g = group_summary[gname]
         print(
             f"  {gname}: kept={g['kept']}, skipped={g['skipped']}, "
-            f"excluded={g['excluded']}, failed={g['failed']}"
+            f"excluded={g['excluded']}, failed={g['failed']}, "
+            f"geometry_resampled={g['geometry_resampled']}"
         )
+
+    print(f"\nCases needing geometry resample: {len(geometry_resampled_cases)}")
+    for cid in geometry_resampled_cases:
+        print(f"  - {cid}")
 
     print(
         f"\nPDAC cases with lesion_voxels < {SMALL_LESION_VOXEL_THRESHOLD} "
