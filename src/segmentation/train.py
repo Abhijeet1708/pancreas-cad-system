@@ -17,9 +17,11 @@ import numpy as np
 import torch
 from torch.utils.data import DataLoader, Dataset
 
+from src.external.panorama import VOXEL_VOLUME_ML, compute_auroc
 from src.segmentation.checkpoint import load_checkpoint, save_checkpoint
 from src.segmentation.data import (
     DEFAULT_PATCH_SIZE,
+    LABEL_TUMOR,
     augment_intensity,
     load_case,
     load_split_ids,
@@ -190,6 +192,50 @@ def compute_lr(
     return float(base_lr * 0.5 * (1.0 + math.cos(math.pi * progress)))
 
 
+def filter_ids_by_prefix(
+    case_ids: Sequence[str],
+    prefixes: Optional[Sequence[str]],
+) -> List[str]:
+    """
+    Filter case IDs by allowed prefixes.
+
+    When prefixes is None or empty, returns a copy of case_ids unchanged.
+    Otherwise keeps only IDs starting with at least one prefix.
+    """
+    if not prefixes:
+        return list(case_ids)
+    prefix_tuple = tuple(prefixes)
+    return [cid for cid in case_ids if cid.startswith(prefix_tuple)]
+
+
+def check_val_classes(
+    val_ids: Sequence[str],
+    data_root: Union[str, Path],
+) -> Tuple[int, int]:
+    """
+    Check that val_ids contains both tumor cases (label 2 present) and controls.
+
+    Returns (n_tumor, n_control) if both classes are present; raises ValueError otherwise.
+    """
+    root = Path(data_root)
+    n_tumor = 0
+    n_control = 0
+    for case_id in val_ids:
+        fname = case_id if case_id.endswith(".npz") else f"{case_id}.npz"
+        _, label = load_case(root / fname)
+        if np.any(label == LABEL_TUMOR):
+            n_tumor += 1
+        else:
+            n_control += 1
+    if n_tumor == 0 or n_control == 0:
+        raise ValueError(
+            "Validation subset for --selection-metric auroc must contain both "
+            f"tumor cases and tumor-free controls (got n_tumor={n_tumor}, "
+            f"n_control={n_control})."
+        )
+    return n_tumor, n_control
+
+
 def validate(
     model: torch.nn.Module,
     val_ids: Sequence[str],
@@ -244,6 +290,78 @@ def validate(
         tumor_dice = float(summary["tumor"])
         score = float((pancreas_dice + tumor_dice) / 2.0)
         return pancreas_dice, tumor_dice, score
+    finally:
+        if was_training:
+            model.train()
+
+
+def validate_with_auroc(
+    model: torch.nn.Module,
+    val_ids: Sequence[str],
+    data_root: Union[str, Path],
+    patch_size: Tuple[int, int, int],
+    device: torch.device,
+    sw_batch_size: int = 2,
+) -> Dict[str, Any]:
+    """
+    Evaluate validation cases for tumor-vs-control AUROC model selection.
+
+    Computes pancreas Dice over all cases, tumor Dice over all cases, tumor Dice
+    over tumor-present ground-truth cases only (excluding controls from the mean),
+    predicted tumor volume in mL (label 2 voxels * VOXEL_VOLUME_ML), and case-level
+    AUROC with score = predicted tumor volume.
+    """
+    root = Path(data_root)
+    metrics_list: List[Dict[str, float]] = []
+    tumor_case_dices: List[float] = []
+    y_true: List[int] = []
+    y_score: List[float] = []
+
+    was_training = model.training
+    model.eval()
+
+    try:
+        for case_id in val_ids:
+            fname = case_id if case_id.endswith(".npz") else f"{case_id}.npz"
+            image, label = load_case(root / fname)
+            pred = predict_volume(
+                model=model,
+                image=image,
+                patch_size=patch_size,
+                device=device,
+                sw_batch_size=sw_batch_size,
+            )
+            case_metrics = region_dice(pred, label)
+            metrics_list.append(case_metrics)
+
+            has_tumor = bool(np.any(label == LABEL_TUMOR))
+            pred_tumor_ml = float(np.count_nonzero(pred == LABEL_TUMOR) * VOXEL_VOLUME_ML)
+            y_true.append(1 if has_tumor else 0)
+            y_score.append(pred_tumor_ml)
+            if has_tumor:
+                tumor_case_dices.append(float(case_metrics["tumor"]))
+
+        summary = mean_over_cases(metrics_list)
+        pancreas_dice = float(summary["pancreas"])
+        tumor_dice = float(summary["tumor"])
+        score = float((pancreas_dice + tumor_dice) / 2.0)
+
+        n_tumor = int(sum(y_true))
+        n_control = int(len(y_true) - n_tumor)
+        tumor_dice_tumor_cases: Optional[float] = (
+            float(np.mean(tumor_case_dices)) if tumor_case_dices else None
+        )
+        val_auroc = compute_auroc(y_true, y_score)
+
+        return {
+            "pancreas_dice": pancreas_dice,
+            "tumor_dice": tumor_dice,
+            "score": score,
+            "tumor_dice_tumor_cases": tumor_dice_tumor_cases,
+            "val_auroc": val_auroc,
+            "n_tumor": n_tumor,
+            "n_control": n_control,
+        }
     finally:
         if was_training:
             model.train()
@@ -334,6 +452,20 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
         default=None,
         help="Enable/disable automatic mixed precision (default: on if CUDA is available)",
     )
+    parser.add_argument(
+        "--selection-metric",
+        choices=("score", "auroc"),
+        default="score",
+        help="Metric used for best.pt selection (default: score)",
+    )
+    parser.add_argument(
+        "--id-prefix",
+        action="append",
+        dest="id_prefixes",
+        default=None,
+        metavar="PREFIX",
+        help="Keep only train and val IDs starting with PREFIX (repeatable)",
+    )
 
     return parser.parse_args(argv)
 
@@ -355,9 +487,19 @@ def train(args: argparse.Namespace) -> int:
     with open(config_path, mode="w", encoding="utf-8") as f:
         json.dump(clean_args, f, indent=2, default=str)
 
-    train_ids = load_split_ids(args.splits, "train")
-    all_val_ids = load_split_ids(args.splits, "val")
+    selection_metric = str(getattr(args, "selection_metric", "score"))
+    id_prefixes = getattr(args, "id_prefixes", None)
+
+    train_ids = filter_ids_by_prefix(load_split_ids(args.splits, "train"), id_prefixes)
+    all_val_ids = filter_ids_by_prefix(load_split_ids(args.splits, "val"), id_prefixes)
+    if not train_ids:
+        raise ValueError(f"No training case IDs remaining after prefix filter: {id_prefixes}")
+    if not all_val_ids:
+        raise ValueError(f"No validation case IDs remaining after prefix filter: {id_prefixes}")
     val_ids = select_val_cases(all_val_ids, args.val_cases)
+
+    if selection_metric == "auroc":
+        check_val_classes(val_ids, args.data_root)
 
     model = build_unet(
         channels=args.channels,
@@ -371,6 +513,7 @@ def train(args: argparse.Namespace) -> int:
 
     start_iteration = 0
     best_metric = -1.0
+    best_tiebreaker = -1.0
     history: List[Dict[str, Any]] = []
 
     resume_path: Optional[Path] = None
@@ -381,11 +524,22 @@ def train(args: argparse.Namespace) -> int:
 
     if resume_path is not None:
         ckpt = load_checkpoint(resume_path, map_location=device)
+        ckpt_metric = ckpt.get(
+            "selection_metric",
+            (ckpt.get("args") or {}).get("selection_metric", "score"),
+        )
+        if ckpt_metric != selection_metric:
+            raise ValueError(
+                f"Cannot resume from {resume_path}: checkpoint selection_metric is "
+                f"'{ckpt_metric}', but current --selection-metric is '{selection_metric}'."
+            )
         model.load_state_dict(ckpt["model"])
         optimizer.load_state_dict(ckpt["optimizer"])
         scaler.load_state_dict(ckpt["scaler"])
         start_iteration = int(ckpt["iteration"])
         best_metric = float(ckpt["best_metric"])
+        if selection_metric == "auroc":
+            best_tiebreaker = float(ckpt.get("best_tiebreaker", -1.0))
         history = list(ckpt.get("history", []))
         print(
             f"Resumed from {resume_path} at iteration {start_iteration} "
@@ -425,7 +579,120 @@ def train(args: argparse.Namespace) -> int:
     last_validated_iteration = -1
 
     def do_validation(current_iter: int, current_lr: float, elapsed_mins: float) -> None:
-        nonlocal best_metric, last_validated_iteration
+        nonlocal best_metric, best_tiebreaker, last_validated_iteration
+        val_t0 = time.monotonic()
+
+        if selection_metric == "auroc":
+            val_res = validate_with_auroc(
+                model=model,
+                val_ids=val_ids,
+                data_root=args.data_root,
+                patch_size=patch_size,
+                device=device,
+            )
+            val_seconds = time.monotonic() - val_t0
+            p_dice = float(val_res["pancreas_dice"])
+            t_dice = float(val_res["tumor_dice"])
+            score = float(val_res["score"])
+            val_auroc = val_res["val_auroc"]
+            td_tc = val_res["tumor_dice_tumor_cases"]
+            n_tumor = int(val_res["n_tumor"])
+            n_control = int(val_res["n_control"])
+
+            if val_auroc is None or n_tumor == 0 or n_control == 0:
+                raise ValueError(
+                    "Validation subset for --selection-metric auroc must contain both "
+                    f"tumor cases and tumor-free controls (got n_tumor={n_tumor}, "
+                    f"n_control={n_control})."
+                )
+
+            mean_loss = float(np.mean(running_losses)) if running_losses else 0.0
+            running_losses.clear()
+
+            record: Dict[str, Any] = {
+                "iteration": int(current_iter),
+                "mean_train_loss": float(mean_loss),
+                "val_pancreas_dice": float(p_dice),
+                "val_tumor_dice": float(t_dice),
+                "score": float(score),
+                "lr": float(current_lr),
+                "elapsed_minutes": float(elapsed_mins),
+                "val_auroc": float(val_auroc),
+                "val_tumor_dice_tumor_cases": float(td_tc) if td_tc is not None else None,
+                "n_tumor": n_tumor,
+                "n_control": n_control,
+            }
+            history.append(record)
+
+            write_header = not csv_path.is_file()
+            with open(csv_path, mode="a", newline="", encoding="utf-8") as csv_file:
+                writer = csv.writer(csv_file)
+                if write_header:
+                    writer.writerow([
+                        "iteration",
+                        "mean_train_loss",
+                        "val_pancreas_dice",
+                        "val_tumor_dice",
+                        "score",
+                        "lr",
+                        "elapsed_minutes",
+                        "val_auroc",
+                        "val_tumor_dice_tumor_cases",
+                        "n_tumor",
+                        "n_control",
+                    ])
+                writer.writerow([
+                    record["iteration"],
+                    f"{record['mean_train_loss']:.6f}",
+                    f"{record['val_pancreas_dice']:.6f}",
+                    f"{record['val_tumor_dice']:.6f}",
+                    f"{record['score']:.6f}",
+                    f"{record['lr']:.6e}",
+                    f"{record['elapsed_minutes']:.4f}",
+                    f"{record['val_auroc']:.6f}",
+                    (
+                        f"{record['val_tumor_dice_tumor_cases']:.6f}"
+                        if record["val_tumor_dice_tumor_cases"] is not None
+                        else ""
+                    ),
+                    record["n_tumor"],
+                    record["n_control"],
+                ])
+
+            td_tc_val = float(td_tc) if td_tc is not None else -1.0
+            is_better = (
+                val_auroc > best_metric + 1e-12
+                or (abs(val_auroc - best_metric) <= 1e-12 and td_tc_val > best_tiebreaker)
+            )
+            state: Dict[str, Any] = {
+                "model": model.state_dict(),
+                "optimizer": optimizer.state_dict(),
+                "scaler": scaler.state_dict(),
+                "iteration": int(current_iter),
+                "best_metric": float(best_metric),
+                "best_tiebreaker": float(best_tiebreaker),
+                "selection_metric": selection_metric,
+                "history": history,
+                "args": clean_args,
+            }
+            if is_better:
+                best_metric = float(val_auroc)
+                best_tiebreaker = td_tc_val
+                state["best_metric"] = float(best_metric)
+                state["best_tiebreaker"] = float(best_tiebreaker)
+                save_checkpoint(out_dir / "best.pt", state)
+
+            save_checkpoint(out_dir / "last.pt", state)
+            last_validated_iteration = current_iter
+
+            td_tc_str = f"{td_tc:.4f}" if td_tc is not None else "N/A"
+            print(
+                f"[Validation] Iter {current_iter}: AUROC={val_auroc:.4f}, "
+                f"Pancreas Dice={p_dice:.4f}, Tumor Dice (tumor cases)={td_tc_str}, "
+                f"n_tumor={n_tumor}, n_control={n_control}, val_seconds={val_seconds:.2f}"
+            )
+            return
+
         p_dice, t_dice, score = validate(
             model=model,
             val_ids=val_ids,
@@ -476,6 +743,7 @@ def train(args: argparse.Namespace) -> int:
             "scaler": scaler.state_dict(),
             "iteration": int(current_iter),
             "best_metric": float(best_metric),
+            "selection_metric": selection_metric,
             "history": history,
             "args": clean_args,
         }
@@ -550,9 +818,12 @@ def train(args: argparse.Namespace) -> int:
                     "scaler": scaler.state_dict(),
                     "iteration": int(iteration),
                     "best_metric": float(best_metric),
+                    "selection_metric": selection_metric,
                     "history": history,
                     "args": clean_args,
                 }
+                if selection_metric == "auroc":
+                    state["best_tiebreaker"] = float(best_tiebreaker)
                 save_checkpoint(out_dir / "last.pt", state)
             return 0
 
