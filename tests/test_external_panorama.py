@@ -501,3 +501,101 @@ def test_evaluate_end_to_end_tiny_model_and_three_cases(tmp_path: Path) -> None:
     assert "automatic" in md_text.lower()
     assert "frozen" in md_text.lower()
     assert "pancreas not found" in md_text.lower()
+
+
+def test_evaluate_fpr_threshold_ml_default_and_custom(tmp_path: Path) -> None:
+    ckpt_path = tmp_path / "tiny_seg_best.pt"
+    model = build_unet(channels=(4, 8, 16), strides=(2, 2), num_res_units=1)
+    save_checkpoint(
+        ckpt_path,
+        {
+            "model": model.state_dict(),
+            "iteration": 10,
+            "args": {
+                "channels": [4, 8, 16],
+                "strides": [2, 2],
+                "num_res_units": 1,
+            },
+        },
+    )
+
+    cache_dir = tmp_path / "cache"
+    processed_dir = cache_dir / "processed"
+    processed_dir.mkdir(parents=True)
+
+    rng = np.random.default_rng(19)
+    shape = (12, 20, 20)
+    cases = [
+        {
+            "group": "pdac_gold",
+            "pid": "100002",
+            "sid": "100002_00001",
+            "level": "pathology",
+            "annotation_tier": "manual",
+        },
+        {
+            "group": "controls",
+            "pid": "100000",
+            "sid": "100000_00001",
+            "level": "radiology",
+            "annotation_tier": "automatic",
+        },
+    ]
+    for case in cases:
+        img = rng.uniform(0.0, 1.0, size=shape).astype(np.float16)
+        lbl = np.zeros(shape, dtype=np.uint8)
+        if case["group"] == "pdac_gold":
+            lbl[4:8, 6:12, 6:12] = 1
+        stem = panorama.study_stem(case["pid"], case["sid"])
+        np.savez_compressed(processed_dir / f"{case['group']}_{stem}.npz", image=img, label=lbl)
+
+    sel_path = tmp_path / "selection.json"
+    sel_path.write_text(json.dumps({"seed": 42, "cases": cases}), encoding="utf-8")
+
+    # Default --fpr-threshold-ml
+    out_default = tmp_path / "eval_default"
+    rc_def = panorama.main([
+        "evaluate",
+        "--cache-dir", str(cache_dir),
+        "--selection", str(sel_path),
+        "--checkpoint", str(ckpt_path),
+        "--out-dir", str(out_default),
+        "--device", "cpu",
+        "--patch-size", "8", "16", "16",
+        "--seed", "42",
+        "--n-boot", "10",
+        "--save-overlays", "0",
+    ])
+    assert rc_def == 0
+    sum_def = json.loads((out_default / "summary.json").read_text(encoding="utf-8"))
+    assert sum_def["fpr_threshold_ml"] == pytest.approx(panorama.PIPELINE_TUMOR_THRESHOLD_ML)
+    assert sum_def["fpr_at_pipeline_rule"]["all_controls"]["threshold"] == pytest.approx(
+        panorama.PIPELINE_TUMOR_THRESHOLD_ML
+    )
+    md_def = (out_default / "summary.md").read_text(encoding="utf-8")
+    assert "fpr_threshold_ml" not in md_def
+    assert "## Control False-Positive Rate at Pipeline Rule (`pred_tumor_ml >= 0.25 mL`)" in md_def
+
+    # Custom --fpr-threshold-ml
+    out_custom = tmp_path / "eval_custom"
+    rc_cust = panorama.main([
+        "evaluate",
+        "--cache-dir", str(cache_dir),
+        "--selection", str(sel_path),
+        "--checkpoint", str(ckpt_path),
+        "--out-dir", str(out_custom),
+        "--device", "cpu",
+        "--patch-size", "8", "16", "16",
+        "--seed", "42",
+        "--n-boot", "10",
+        "--save-overlays", "0",
+        "--fpr-threshold-ml", "0.0",
+    ])
+    assert rc_cust == 0
+    sum_cust = json.loads((out_custom / "summary.json").read_text(encoding="utf-8"))
+    assert sum_cust["fpr_threshold_ml"] == pytest.approx(0.0)
+    assert sum_cust["fpr_at_pipeline_rule"]["all_controls"]["threshold"] == pytest.approx(0.0)
+    assert sum_cust["fpr_at_pipeline_rule"]["all_controls"]["fp"] == 1
+    md_cust = (out_custom / "summary.md").read_text(encoding="utf-8")
+    assert "fpr_threshold_ml" in md_cust
+    assert "`pred_tumor_ml >= 0 mL`" in md_cust

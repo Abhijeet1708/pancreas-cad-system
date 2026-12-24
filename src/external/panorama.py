@@ -865,6 +865,11 @@ def generate_markdown_summary(summary_data: Dict[str, Any]) -> str:
     pdac = summary_data.get("pdac_lesion_metrics", {})
     pnf = summary_data.get("pancreas_not_found", {})
 
+    fpr_thresh = float(summary_data.get("fpr_threshold_ml", PIPELINE_TUMOR_THRESHOLD_ML))
+    is_default_fpr_thresh = math.isclose(
+        fpr_thresh, PIPELINE_TUMOR_THRESHOLD_ML, rel_tol=0.0, abs_tol=1e-12
+    )
+
     lines = [
         "# PANORAMA External Evaluation Summary",
         "",
@@ -874,6 +879,10 @@ def generate_markdown_summary(summary_data: Dict[str, Any]) -> str:
         f"- **Cases Requested / Evaluated**: {summary_data.get('cases_requested', 0)} / "
         f"{summary_data.get('cases_evaluated', 0)}",
         f"- **Failed Cases**: {len(summary_data.get('failed_cases', []))}",
+    ]
+    if not is_default_fpr_thresh:
+        lines.append(f"- **FPR Threshold (`fpr_threshold_ml`)**: {fpr_thresh:g}")
+    lines.extend([
         "",
         "## Cohort Counts",
         "",
@@ -886,7 +895,7 @@ def generate_markdown_summary(summary_data: Dict[str, Any]) -> str:
         "",
         "| Comparison | N_pos | N_neg | AUROC [95% CI] |",
         "|---|---|---|---|",
-    ]
+    ])
 
     for key, label in [
         ("pdac_vs_all_controls", "PDAC vs All Controls"),
@@ -917,9 +926,11 @@ def generate_markdown_summary(summary_data: Dict[str, Any]) -> str:
             f"{_fmt_val_ci(sp.get('sensitivity'), sp.get('sensitivity_ci_95'))} |"
         )
 
+    fpr_heading_val = "0.25" if is_default_fpr_thresh else f"{fpr_thresh:g}"
     lines.extend([
         "",
-        "## Control False-Positive Rate at Pipeline Rule (`pred_tumor_ml >= 0.25 mL`)",
+        "## Control False-Positive Rate at Pipeline Rule "
+        f"(`pred_tumor_ml >= {fpr_heading_val} mL`)",
         "",
         "| Control Group | FP / N | FPR [95% Wilson CI] |",
         "|---|---|---|",
@@ -1001,6 +1012,7 @@ def run_evaluate(
     seed: int = 42,
     n_boot: int = 2000,
     save_overlays: int = 6,
+    fpr_threshold_ml: float = PIPELINE_TUMOR_THRESHOLD_ML,
 ) -> int:
     """Evaluate frozen segmentation model on preprocessed PANORAMA external cases."""
     sel_p = Path(selection_path)
@@ -1163,9 +1175,9 @@ def run_evaluate(
     }
 
     fpr_summary = {
-        "all_controls": compute_fpr_at_threshold(all_ctrl_scores, PIPELINE_TUMOR_THRESHOLD_ML),
-        GROUP_CONTROLS: compute_fpr_at_threshold(dutch_scores, PIPELINE_TUMOR_THRESHOLD_ML),
-        GROUP_NIH: compute_fpr_at_threshold(nih_scores, PIPELINE_TUMOR_THRESHOLD_ML),
+        "all_controls": compute_fpr_at_threshold(all_ctrl_scores, fpr_threshold_ml),
+        GROUP_CONTROLS: compute_fpr_at_threshold(dutch_scores, fpr_threshold_ml),
+        GROUP_NIH: compute_fpr_at_threshold(nih_scores, fpr_threshold_ml),
     }
 
     pdac_summary = summarize_pdac_subgroups(pdac_rows, n_boot=n_boot, seed=seed)
@@ -1242,6 +1254,7 @@ def run_evaluate(
             "pdac_vs_nih": auroc_nih,
         },
         "sensitivity_at_specificity": sens_at_spec,
+        "fpr_threshold_ml": float(fpr_threshold_ml),
         "fpr_at_pipeline_rule": fpr_summary,
         "pdac_lesion_metrics": pdac_summary,
         "pancreas_not_found": pancreas_not_found_summary,
@@ -1353,6 +1366,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=6,
         help="Save overlays for first N PDAC cases and N controls",
     )
+    p_eval.add_argument(
+        "--fpr-threshold-ml",
+        type=float,
+        default=PIPELINE_TUMOR_THRESHOLD_ML,
+        help="Predicted tumor volume threshold (mL) for control FPR summary",
+    )
 
     return parser
 
@@ -1394,6 +1413,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             seed=args.seed,
             n_boot=args.n_boot,
             save_overlays=args.save_overlays,
+            fpr_threshold_ml=args.fpr_threshold_ml,
         )
     return 2
 

@@ -14,7 +14,13 @@ monai = pytest.importorskip("monai")
 
 from src.segmentation.checkpoint import load_checkpoint  # noqa: E402
 from src.segmentation.data import LABEL_PANCREAS, LABEL_TUMOR  # noqa: E402
-from src.segmentation.train import PatchDataset, main, select_val_cases  # noqa: E402
+from src.segmentation.train import (  # noqa: E402
+    PatchDataset,
+    filter_ids_by_prefix,
+    main,
+    select_val_cases,
+    validate_with_auroc,
+)
 
 
 def _create_synthetic_case(npz_path: Path, shape=(20, 36, 36)) -> None:
@@ -290,3 +296,241 @@ def test_training_works_when_test_split_files_missing(tmp_path: Path) -> None:
     ret = main(args)
     assert ret == 0
     assert (out_dir / "last.pt").is_file()
+
+
+def _create_synthetic_control_case(npz_path: Path, shape=(20, 36, 36)) -> None:
+    """Helper to create a synthetic tumor-free control CT case (no label 2)."""
+    rng = np.random.default_rng(456)
+    image = rng.uniform(0.1, 0.9, size=shape).astype(np.float32)
+    label = np.zeros(shape, dtype=np.uint8)
+    label[5:15, 10:25, 10:25] = LABEL_PANCREAS
+    np.savez(npz_path, image=image.astype(np.float16), label=label)
+
+
+def _tiny_train_args(data_dir: Path, splits_file: Path, out_dir: Path):
+    return [
+        "--data-root",
+        str(data_dir),
+        "--splits",
+        str(splits_file),
+        "--out-dir",
+        str(out_dir),
+        "--batch-cases",
+        "1",
+        "--patches-per-case",
+        "1",
+        "--num-workers",
+        "0",
+        "--patch-size",
+        "16",
+        "32",
+        "32",
+        "--channels",
+        "4",
+        "8",
+        "16",
+        "--strides",
+        "2",
+        "2",
+        "--num-res-units",
+        "1",
+        "--no-amp",
+    ]
+
+
+def test_train_selection_metric_auroc_and_resume_mismatch(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """
+    Train with --selection-metric auroc on 6 tiny val cases (3 tumor, 3 control)
+    for 4 iterations, check new CSV columns, log format, checkpoint metadata,
+    and verify resume with a different selection metric is refused.
+    """
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    out_dir = tmp_path / "auroc_exp"
+
+    tumor_val_ids = [f"pano_pdac_manual_{i:03d}" for i in range(1, 4)]
+    ctrl_val_ids = [f"pano_controls_{i:03d}" for i in range(1, 4)]
+    val_ids = tumor_val_ids + ctrl_val_ids
+    train_ids = ["train_t1", "train_c1"]
+
+    for cid in tumor_val_ids + ["train_t1"]:
+        _create_synthetic_case(data_dir / f"{cid}.npz")
+    for cid in ctrl_val_ids + ["train_c1"]:
+        _create_synthetic_control_case(data_dir / f"{cid}.npz")
+
+    splits_file = tmp_path / "splits.json"
+    splits_file.write_text(
+        json.dumps({"seed": 42, "train": train_ids, "val": val_ids, "test": ["missing_test"]}),
+        encoding="utf-8",
+    )
+
+    args = _tiny_train_args(data_dir, splits_file, out_dir) + [
+        "--max-iterations",
+        "4",
+        "--val-every",
+        "2",
+        "--selection-metric",
+        "auroc",
+    ]
+    assert main(args) == 0
+
+    captured = capsys.readouterr().out
+    assert "AUROC=" in captured
+    assert "Pancreas Dice=" in captured
+    assert "Tumor Dice (tumor cases)=" in captured
+    assert "n_tumor=3" in captured
+    assert "n_control=3" in captured
+    assert "val_seconds=" in captured
+
+    assert (out_dir / "best.pt").is_file()
+    assert (out_dir / "last.pt").is_file()
+    config = json.loads((out_dir / "run_config.json").read_text(encoding="utf-8"))
+    assert config["selection_metric"] == "auroc"
+
+    best_ckpt = load_checkpoint(out_dir / "best.pt")
+    assert best_ckpt["selection_metric"] == "auroc"
+    assert "best_tiebreaker" in best_ckpt
+
+    with open(out_dir / "metrics.csv", mode="r", encoding="utf-8") as f:
+        rows = list(csv.reader(f))
+    expected_header = [
+        "iteration",
+        "mean_train_loss",
+        "val_pancreas_dice",
+        "val_tumor_dice",
+        "score",
+        "lr",
+        "elapsed_minutes",
+        "val_auroc",
+        "val_tumor_dice_tumor_cases",
+        "n_tumor",
+        "n_control",
+    ]
+    assert rows[0] == expected_header
+    assert "val_seconds" not in rows[0]
+    assert len(rows) == 3  # header + iters 2 and 4
+    assert rows[1][9] == "3"
+    assert rows[1][10] == "3"
+
+    # Resume with different selection metric must be refused
+    mismatch_args = _tiny_train_args(data_dir, splits_file, out_dir) + [
+        "--max-iterations",
+        "6",
+        "--val-every",
+        "2",
+        "--selection-metric",
+        "score",
+        "--resume-from",
+        str(out_dir / "last.pt"),
+    ]
+    with pytest.raises(ValueError, match="selection_metric"):
+        main(mismatch_args)
+
+
+def test_validate_with_auroc_excludes_controls_from_tumor_dice(tmp_path: Path) -> None:
+    """Controls (where empty==empty gives Dice 1.0) must be excluded from tumor-case Dice mean."""
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    _create_synthetic_case(data_dir / "t1.npz")
+    _create_synthetic_control_case(data_dir / "c1.npz")
+
+    class _AllBackgroundModel(torch.nn.Module):
+        def forward(self, x: torch.Tensor) -> torch.Tensor:
+            b, _, z, y, w = x.shape
+            logits = torch.zeros((b, 3, z, y, w), dtype=x.dtype, device=x.device)
+            logits[:, 0] = 5.0
+            return logits
+
+    res = validate_with_auroc(
+        model=_AllBackgroundModel(),
+        val_ids=["t1", "c1"],
+        data_root=data_dir,
+        patch_size=(16, 32, 32),
+        device=torch.device("cpu"),
+    )
+    assert res["n_tumor"] == 1
+    assert res["n_control"] == 1
+    # On control c1, pred tumor is empty and GT tumor is empty -> Dice 1.0.
+    # On tumor t1, pred tumor is empty and GT tumor is non-empty -> Dice 0.0.
+    assert res["tumor_dice"] == pytest.approx(0.5)
+    assert res["tumor_dice_tumor_cases"] == pytest.approx(0.0)
+    assert res["val_auroc"] == pytest.approx(0.5)
+
+
+def test_train_auroc_single_class_aborts_before_training(tmp_path: Path) -> None:
+    """In --selection-metric auroc mode, single-class val must raise ValueError immediately."""
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    out_dir = tmp_path / "single_class_exp"
+
+    _create_synthetic_case(data_dir / "train_t1.npz")
+    _create_synthetic_control_case(data_dir / "val_c1.npz")
+    _create_synthetic_control_case(data_dir / "val_c2.npz")
+
+    splits_file = tmp_path / "splits.json"
+    splits_file.write_text(
+        json.dumps({"seed": 42, "train": ["train_t1"], "val": ["val_c1", "val_c2"], "test": []}),
+        encoding="utf-8",
+    )
+
+    args = _tiny_train_args(data_dir, splits_file, out_dir) + [
+        "--max-iterations",
+        "2",
+        "--val-every",
+        "2",
+        "--selection-metric",
+        "auroc",
+    ]
+    with pytest.raises(ValueError, match="both tumor cases and tumor-free controls"):
+        main(args)
+    assert not (out_dir / "last.pt").exists()
+    assert not (out_dir / "best.pt").exists()
+
+
+def test_train_id_prefix_filters_train_and_val(tmp_path: Path) -> None:
+    """--id-prefix keeps only matching train and val IDs."""
+    assert filter_ids_by_prefix(
+        ["pancreas_001", "pano_pdac_manual_1", "pano_controls_1"],
+        None,
+    ) == ["pancreas_001", "pano_pdac_manual_1", "pano_controls_1"]
+    assert filter_ids_by_prefix(
+        ["pancreas_001", "pano_pdac_manual_1", "pano_controls_1"],
+        ["pano_pdac_manual_", "pano_controls_"],
+    ) == ["pano_pdac_manual_1", "pano_controls_1"]
+
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    out_dir = tmp_path / "prefix_exp"
+
+    _create_synthetic_case(data_dir / "pano_pdac_manual_t1.npz")
+    _create_synthetic_control_case(data_dir / "pano_controls_c1.npz")
+    _create_synthetic_case(data_dir / "pano_pdac_manual_v1.npz")
+    _create_synthetic_control_case(data_dir / "pano_controls_v2.npz")
+
+    # pancreas_* files intentionally do NOT exist; if not filtered, training will fail
+    splits_file = tmp_path / "splits.json"
+    splits_file.write_text(
+        json.dumps({
+            "seed": 42,
+            "train": ["pancreas_missing_1", "pano_pdac_manual_t1", "pano_controls_c1"],
+            "val": ["pancreas_missing_2", "pano_pdac_manual_v1", "pano_controls_v2"],
+            "test": ["pancreas_missing_test"],
+        }),
+        encoding="utf-8",
+    )
+
+    args = _tiny_train_args(data_dir, splits_file, out_dir) + [
+        "--max-iterations",
+        "2",
+        "--val-every",
+        "2",
+        "--id-prefix",
+        "pano_pdac_manual_",
+        "--id-prefix",
+        "pano_controls_",
+    ]
+    assert main(args) == 0
+    assert (out_dir / "best.pt").is_file()
