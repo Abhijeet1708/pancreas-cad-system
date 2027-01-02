@@ -1,0 +1,56 @@
+{
+  "checkpoint": "best.pt",
+  "checkpoint_path": "D:\\runs\\v2a_pooled\\best.pt",
+  "checkpoint_iteration": 22500,
+  "splits_path": "docs\\splits_v2_final.json",
+  "splits_sha256": "ba2970de67739a8e9586623a6202368019ee845c390be56d8a2dd7fb293bf0ae",
+  "split": "val",
+  "seed": 42,
+  "n_boot": 2000,
+  "patch_size": [
+    64,
+    128,
+    128
+  ],
+  "n_val": 129,
+  "n_tumor": 84,
+  "n_control": 45,
+  "tumor_dice_tumor_cases_mean": 0.3469845743983682,
+  "val_auroc": {
+    "auroc": 0.6351851851851852,
+    "ci_95": [
+      0.5333872301479009,
+      0.7411896681749622
+    ]
+  },
+  "thresholds": {
+    "spec_0.90": {
+      "target_specificity": 0.9,
+      "rule": "score > threshold",
+      "threshold": 27.57,
+      "actual_specificity": 0.9111111111111111,
+      "sensitivity": 0.03571428571428571,
+      "tp": 3,
+      "n_pos": 84,
+      "n_neg": 45,
+      "sensitivity_ci_95": [
+        0.012219669231335377,
+        0.0998169357251345
+      ]
+    },
+    "spec_0.95": {
+      "target_specificity": 0.95,
+      "rule": "score > threshold",
+      "threshold": 43.0475,
+      "actual_specificity": 0.9555555555555556,
+      "sensitivity": 0.023809523809523808,
+      "tp": 2,
+      "n_pos": 84,
+      "n_neg": 45,
+      "sensitivity_ci_95": [
+        0.006553902690167361,
+        0.08271441008569919
+      ]
+    }
+  }
+}
